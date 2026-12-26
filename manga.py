@@ -14,14 +14,13 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageOps
 
 from alifbo import ALIFBOLAR
+from joylash import MIN_FONT, bubble_mask, draw_line, layout
 
-FONT = Path(__file__).parent / "fonts" / "BalsamiqSans-Bold.ttf"
 EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 TILE, OVERLAP = 1600, 300
-MIN_FONT = 10
 
 
 def natural(name):
@@ -211,59 +210,9 @@ def erase_leftovers(img, lines, bg, others):
             part[a:b, c:d][fat] = bg
 
 
-def grow(img, box, bg):
-    """Matn maydonini pufak chetigacha kengaytiradi (har tomonga ko'pi bilan 40%)."""
-    H, W = img.shape[:2]
-    x0, y0, x1, y1 = box
-    mx, my = int(0.4 * (x1 - x0)), int(0.4 * (y1 - y0))
-    lim = (max(0, x0 - mx), max(0, y0 - my), min(W, x1 + mx), min(H, y1 + my))
-    ok = is_bg(img, bg)
-    moved = True
-    while moved:
-        moved = False
-        if x0 > lim[0] and ok[y0:y1, x0 - 1].all():
-            x0 -= 1; moved = True
-        if x1 < lim[2] and ok[y0:y1, x1].all():
-            x1 += 1; moved = True
-        if y0 > lim[1] and ok[y0 - 1, x0:x1].all():
-            y0 -= 1; moved = True
-        if y1 < lim[3] and ok[y1, x0:x1].all():
-            y1 += 1; moved = True
-    # chiziqqa tegib turmasligi uchun; asl qutidan kichraymaydi
-    return (min(x0 + 3, box[0]), min(y0 + 3, box[1]), max(x1 - 3, box[2]), max(y1 - 3, box[3]))
-
-
-def wrap(text, font, width):
-    lines = []
-    for word in text.split():
-        if lines and font.getlength(f"{lines[-1]} {word}") <= width:
-            lines[-1] += f" {word}"
-        else:
-            lines.append(word)
-    return lines
-
-
-def fit(text, w, h, biggest):
-    for size in range(max(biggest, MIN_FONT), MIN_FONT - 1, -1):
-        font = ImageFont.truetype(str(FONT), size)
-        lines = wrap(text, font, w)
-        step = round(size * 1.15)
-        if len(lines) * step <= h and all(font.getlength(l) <= w for l in lines):
-            return font, lines, step, True
-    return font, lines, step, False
-
-
-def put_text(draw, text, area, rows, bg, flat):
-    x0, y0, x1, y1 = area
-    line_h = int(np.median([r[3] - r[1] for r in rows]))
-    font, lines, step, ok = fit(text, x1 - x0, y1 - y0, round(line_h * 1.1))
-    ink, edge = ("black", "white") if bg.mean() > 127 else ("white", "black")
-    y = (y0 + y1) / 2 - step * (len(lines) - 1) / 2
-    for l in lines:
-        draw.text(((x0 + x1) / 2, y), l, font=font, fill=ink, anchor="mm",
-                  stroke_width=0 if flat else max(1, font.size // 10), stroke_fill=edge)
-        y += step
-    return ok
+def bounds(rows):
+    return (min(r[0] for r in rows), min(r[1] for r in rows),
+            max(r[2] for r in rows), max(r[3] for r in rows))
 
 
 def merge(args):
@@ -284,33 +233,42 @@ def merge(args):
         jobs = []
         for b in todo:
             ls = b["qatorlar"]
-            box = (min(l[0] for l in ls), min(l[1] for l in ls),
-                   max(l[2] for l in ls), max(l[3] for l in ls))
+            box = bounds(ls)
             bg, flat = erase(img, ls)
             jobs.append((b, box, bg, flat))
         for b, _, bg, flat in jobs:
             if flat:
                 others = [q for o in blocks if o is not b for q in o["qatorlar"]]
                 erase_leftovers(img, b["qatorlar"], bg, others)
-        # boshqa pufak matni maydoniga kirib ketmaslik uchun band joylar belgilanadi
-        areas = []
-        for i, (b, box, bg, flat) in enumerate(jobs):
+        # har matn uchun bulut shakli topiladi, shrift shu shaklga moslanadi
+        every = [bounds(b["qatorlar"]) for b in blocks]
+        spots = []
+        for b, box, bg, flat in jobs:
+            line_h = int(np.median([r[3] - r[1] for r in b["qatorlar"]]))
             if flat:
-                probe = img.copy()
-                for j, other in enumerate(jobs):
-                    if j != i:
-                        x0, y0, x1, y1 = areas[j] if j < i else other[1]
-                        probe[y0:y1, x0:x1] = 255 - np.clip(bg, 0, 255) if abs(bg.mean() - 127) > 40 else 0
-                box = grow(probe, box, bg)
-            areas.append(box)
+                others = [o for o in every if o != box]
+                mask, ox, oy = bubble_mask(img, bg, box, line_h, others)
+            else:
+                mask, ox, oy = np.ones((box[3] - box[1], box[2] - box[0]), bool), box[0], box[1]
+            if not mask.any():
+                mask[:] = True
+            spots.append((mask, ox, oy, round(line_h * args.shrift)))
         for alifbo, convert in ALIFBOLAR.items():
             im = Image.fromarray(img)
-            draw = ImageDraw.Draw(im)
-            for (b, _, bg, flat), area in zip(jobs, areas):
+            sizes = []
+            for (b, box, bg, flat), (mask, ox, oy, biggest) in zip(jobs, spots):
                 # avtomatik o'girish xato bo'lsa, matnlar.json da alohida yozish mumkin
-                text = b.get(alifbo) or convert(b["uz"])
-                if not put_text(draw, text, area, b["qatorlar"], bg, flat):
+                text = (b.get(alifbo) or convert(b["uz"])).upper()
+                center = ((box[0] + box[2]) / 2 - ox, (box[1] + box[3]) / 2 - oy)
+                size, lines, cx, top, ok = layout(text, mask, center, max(biggest, MIN_FONT))
+                sizes.append(size)
+                if not ok:
                     print(f"  DIQQAT {name} ({alifbo}): sig'madi, qisqartiring: {text!r}")
+                ink, edge = ("black", "white") if bg.mean() > 127 else ("white", "black")
+                for k, l in enumerate(lines):
+                    draw_line(im, l, cx + ox, oy + top + (k + 0.5) * size, size, ink, None if flat else edge)
+            if args.batafsil:
+                print(f"  {name} {alifbo}: shriftlar {sizes}")
             opts = {} if name.lower().endswith(".png") else {"quality": 95}
             im.save(dst / alifbo / name, **opts)
         print(f"{name}: {len(todo)}/{len(blocks)} ta matn joylandi")
@@ -329,6 +287,9 @@ def main():
             p.add_argument("--qayta", action="store_true", help="qaytadan ajratish (tarjima o'chadi!)")
         else:
             p.add_argument("--natija", default="natija")
+            p.add_argument("--shrift", type=float, default=1.35,
+                           help="eng katta shrift, asl qator bo'yiga nisbatan (standart 1.35)")
+            p.add_argument("--batafsil", action="store_true", help="shrift o'lchamlarini ko'rsatish")
     args = ap.parse_args()
     args.fn(args)
 

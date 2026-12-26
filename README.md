@@ -17,4 +17,6 @@ pip install -r requirements.txt
 
 Tarjima qiluvchi faqat `matnlar.json` ni o'qiydi, rasmlarni ochish shart emas.
 
+Shrift bulut shakliga moslab eng katta o'lchamda tanlanadi. Chegarasi: `--shrift 1.35`.
+
 Shrift: Balsamiq Sans (OFL, `fonts/OFL.txt`).
