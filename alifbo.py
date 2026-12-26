@@ -29,8 +29,21 @@ def yangi_lotin(text):
     return re.sub(r"(?<=s)’(?=h)", "", _swap(lotin(text), YANGI), flags=re.I)
 
 
+# qoidaga bo'ysunmaydigan so'zlar (ц, ь va h.k.); kerak bo'lsa ro'yxatni to'ldiring
+MAXSUS = {"tsukasa": "цукаса", "sivilizatsiya": "цивилизация", "reaksiya": "реакция",
+          "retsept": "рецепт", "ingredient": "ингредиент", "oktabr": "октябр", "sentabr": "сентябр",
+          "noyabr": "ноябр", "dekabr": "декабр", "yanvar": "январ", "aprel": "апрел", "iyul": "июл",
+          "iyun": "июн", "sirk": "цирк", "operatsiya": "операция", "konsert": "концерт"}
+
+
 def kirill(text):
     text = lotin(text)
+
+    def special(m):
+        new = MAXSUS[m[0].lower()]
+        return new.upper() if m[0].isupper() else new.capitalize() if m[0][0].isupper() else new
+    text = re.sub(r"\b(?:" + "|".join(MAXSUS) + ")", special, text, flags=re.I)
+    text = re.sub(r"\b(октябр|сентябр|ноябр|декабр|январ|апрел|июл|июн)\b", r"\1ь", text)
     text = re.sub(r"(?<=s)’(?=h)", "\0", text, flags=re.I)
     text = re.sub(r"(y)(?=o‘)", lambda m: "Й" if m[0] == "Y" else "й", text, flags=re.I)
     # so'z boshida va unlidan keyin e -> э
