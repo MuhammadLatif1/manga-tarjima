@@ -315,7 +315,8 @@ def merge(args):
         for b, box, bg, flat in jobs:
             line_h = int(np.median([r[3] - r[1] for r in b["qatorlar"]]))
             if flat and not b.get("quti"):
-                others = [o for o in every if o != box]
+                own = bounds(b["qatorlar"])      # "joy" berilganda ham o'z yozuvi to'siq emas
+                others = [o for o in every if o != own]
                 mask, ox, oy = bubble_mask(img, bg, box, line_h, others)
             else:
                 mask, ox, oy = np.ones((box[3] - box[1], box[2] - box[0]), bool), box[0], box[1]

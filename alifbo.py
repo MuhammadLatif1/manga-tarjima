@@ -33,7 +33,10 @@ def yangi_lotin(text):
 MAXSUS = {"tsukasa": "цукаса", "taiju": "тайжу", "sivilizatsiya": "цивилизация", "reaksiya": "реакция",
           "retsept": "рецепт", "ingredient": "ингредиент", "oktabr": "октябр", "sentabr": "сентябр",
           "noyabr": "ноябр", "dekabr": "декабр", "yanvar": "январ", "aprel": "апрел", "iyul": "июл",
-          "iyun": "июн", "sirk": "цирк", "operatsiya": "операция", "konsert": "концерт"}
+          "iyun": "июн", "sirk": "цирк", "operatsiya": "операция", "konsert": "концерт",
+          "stansiya": "станция", "prinsip": "принцип", "inersion": "инерцион", "gravitatsion": "гравитацион",
+          "penitsill": "пеницилл", "kompyuter": "компьютер", "sulfat": "сульфат", "sulfanilamid": "сульфаниламид",
+          "sulfa": "сульфа", "bisulfat": "бисульфат", "xlorsulfon": "хлорсульфон"}
 
 
 def kirill(text):
@@ -42,7 +45,7 @@ def kirill(text):
     def special(m):
         new = MAXSUS[m[0].lower()]
         return new.upper() if m[0].isupper() else new.capitalize() if m[0][0].isupper() else new
-    text = re.sub(r"\b(?:" + "|".join(MAXSUS) + ")", special, text, flags=re.I)
+    text = re.sub(r"\b(?:" + "|".join(sorted(MAXSUS, key=len, reverse=True)) + ")", special, text, flags=re.I)
     text = re.sub(r"\b(октябр|сентябр|ноябр|декабр|январ|апрел|июл|июн)\b", r"\1ь", text)
     text = re.sub(r"(?<=s)’(?=h)", "\0", text, flags=re.I)
     text = re.sub(r"(y)(?=o‘)", lambda m: "Й" if m[0] == "Y" else "й", text, flags=re.I)
