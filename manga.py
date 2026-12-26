@@ -75,6 +75,20 @@ def ocr_lines(engine, img, min_score):
         top = bottom - OVERLAP
 
 
+def find_lines(engine, img, min_score):
+    """Ikki xil kattalikda o'qiydi: birida tushib qolgan qator ikkinchisidan olinadi."""
+    base = min(2.5, max(1.0, 2480 / img.shape[1]))
+    lines = []
+    for scale in (base, base * 0.75):
+        view = cv2.resize(img, None, fx=scale, fy=scale,
+                          interpolation=cv2.INTER_CUBIC if scale > 1 else cv2.INTER_AREA)
+        for l in ocr_lines(engine, view, min_score):
+            l["box"] = [round(v / scale) for v in l["box"]]
+            if all(overlap(l["box"], o["box"]) < 0.3 for o in lines):
+                lines.append(l)
+    return lines
+
+
 def same_bubble(a, b):
     (ax0, ay0, ax1, ay1), (bx0, by0, bx1, by1) = a, b
     ha, hb = ay1 - ay0, by1 - by0
@@ -124,7 +138,7 @@ def extract(args):
             print(f"{p.name}: oldin ajratilgan, o'tkazib yuborildi")
             continue
         blocks = []
-        for g in group(ocr_lines(engine, load(p), args.aniqlik)):
+        for g in group(find_lines(engine, load(p), args.aniqlik)):
             g = reading_order(g)
             blocks.append({"en": " ".join(l["text"] for l in g), "uz": "",
                            "qatorlar": [l["box"] for l in g]})
@@ -165,6 +179,36 @@ def erase(img, lines):
         img[y0:y1, x0:x1] = cv2.inpaint(img[y0:y1, x0:x1].copy(), mask[y0:y1, x0:x1], 5,
                                         cv2.INPAINT_TELEA)
     return bg, flat
+
+
+def erase_leftovers(img, lines, bg, others):
+    """OCR ko'rmay qolgan mayda qatorlarni ("I", "YOU!") shu pufak ichidan tozalaydi."""
+    H, W = img.shape[:2]
+    lh = int(np.median([l[3] - l[1] for l in lines]))
+    x0, y0 = max(0, min(l[0] for l in lines) - lh), max(0, min(l[1] for l in lines) - int(1.6 * lh))
+    x1, y1 = min(W, max(l[2] for l in lines) + lh), min(H, max(l[3] for l in lines) + int(1.6 * lh))
+    part = img[y0:y1, x0:x1]
+    ok = is_bg(part, bg)
+    _, inside = cv2.connectedComponents(ok.astype(np.uint8), connectivity=4)
+    lx0, ly0, lx1, ly1 = lines[len(lines) // 2]
+    ids = inside[ly0 - y0:ly1 - y0, lx0 - x0:lx1 - x0]
+    ids = ids[ids > 0]
+    if not len(ids):
+        return
+    bubble = inside == np.bincount(ids).argmax()
+    n, lab, st, _ = cv2.connectedComponentsWithStats((~ok).astype(np.uint8), connectivity=8)
+    for i in range(1, n):
+        x, y, w, h, _ = st[i]
+        if x == 0 or y == 0 or x + w == x1 - x0 or y + h == y1 - y0 or h > 1.4 * lh or w > 4 * lh:
+            continue                         # pufak chizig'i yoki rasm qismi
+        if any(overlap((x + x0, y + y0, x + w + x0, y + h + y0), o) > 0 for o in others):
+            continue
+        a, b, c, d = max(0, y - 3), y + h + 3, max(0, x - 3), x + w + 3
+        blob = (lab[a:b, c:d] == i).astype(np.uint8)
+        fat = cv2.dilate(blob, np.ones((5, 5), np.uint8)) > 0
+        edge = fat & (blob == 0) & ok[a:b, c:d]
+        if edge.any() and bubble[a:b, c:d][edge].mean() > 0.6:
+            part[a:b, c:d][fat] = bg
 
 
 def grow(img, box, bg):
@@ -244,6 +288,10 @@ def merge(args):
                    max(l[2] for l in ls), max(l[3] for l in ls))
             bg, flat = erase(img, ls)
             jobs.append((b, box, bg, flat))
+        for b, _, bg, flat in jobs:
+            if flat:
+                others = [q for o in blocks if o is not b for q in o["qatorlar"]]
+                erase_leftovers(img, b["qatorlar"], bg, others)
         # boshqa pufak matni maydoniga kirib ketmaslik uchun band joylar belgilanadi
         areas = []
         for i, (b, box, bg, flat) in enumerate(jobs):

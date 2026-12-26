@@ -1,2 +1,7 @@
 __pycache__/
 .venv/
+rasmlar/*
+!rasmlar/.gitkeep
+natija/
+matnlar*.json
+ishlar/
