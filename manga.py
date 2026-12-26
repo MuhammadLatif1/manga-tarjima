@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from alifbo import ALIFBOLAR
-from joylash import MIN_FONT, bubble_mask, draw_line, layout
+from joylash import MIN_FONT, bubble_mask, draw_line, layout, width
 
 EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 TILE, OVERLAP = 1600, 300
@@ -154,7 +154,48 @@ def is_bg(px, bg):
     return np.abs(px.astype(int) - bg).max(axis=-1) < 40
 
 
-def erase(img, lines):
+def patch_texture(img, mask, avoid):
+    """Harflar o'rnini chetdan ichkariga qarab, yaqin atrofdagi o'xshash naqsh bilan to'ldiradi."""
+    H, W = mask.shape
+    busy = (mask > 0).astype(np.float32)
+    for x0, y0, x1, y1 in avoid:             # boshqa yozuvlardan nusxa olinmaydi
+        busy[max(0, y0 - 6):y1 + 6, max(0, x0 - 6):x1 + 6] = 1
+    todo = (mask > 0).astype(np.uint8)
+    src = img.copy()
+    R, REACH = 14, 130                       # bo'lak yarmi va qidiruv masofasi
+    while todo.any():
+        # chegaradagi nuqtalardan atrofi eng ko'p ma'lum bo'lgani tanlanadi
+        rim = (todo > 0) & (cv2.erode(todo, np.ones((3, 3), np.uint8)) == 0)
+        seen = cv2.boxFilter(1.0 - todo, cv2.CV_32F, (2 * R + 1,) * 2)
+        ys, xs = np.nonzero(rim if rim.any() else todo)
+        picked = np.zeros_like(todo)
+        for n in np.argsort(-seen[ys, xs]):
+            y, x = ys[n], xs[n]
+            if picked[y, x]:
+                continue
+            a, b, c, d = max(0, y - R), min(H, y + R + 1), max(0, x - R), min(W, x + R + 1)
+            picked[a:b, c:d] = 1
+            hole = todo[a:b, c:d] > 0
+            if not hole.any():
+                continue
+            A, B, C, D = max(0, a - REACH), min(H, b + REACH), max(0, c - REACH), min(W, d + REACH)
+            known = np.repeat((~hole).astype(np.float32)[..., None], 3, 2)
+            used = cv2.matchTemplate(busy[A:B, C:D], np.ones((b - a, d - c), np.float32), cv2.TM_CCORR)
+            cost = cv2.matchTemplate(src[A:B, C:D].astype(np.float32), img[a:b, c:d].astype(np.float32),
+                                     cv2.TM_SQDIFF, mask=known)
+            yy, xx = np.mgrid[:cost.shape[0], :cost.shape[1]]
+            far = np.hypot(yy + A - a, xx + C - c) / REACH
+            cost = np.nan_to_num(cost, nan=np.inf) / max(1, known.sum()) + 400 * far
+            cost[used > 0.5] = np.inf
+            if np.isfinite(cost).any():
+                py, px = np.unravel_index(cost.argmin(), cost.shape)
+                img[a:b, c:d][hole] = src[A + py:A + py + b - a, C + px:C + px + d - c][hole]
+            else:
+                img[a:b, c:d] = cv2.inpaint(img[a:b, c:d].copy(), hole.astype(np.uint8), 5, cv2.INPAINT_TELEA)
+            todo[a:b, c:d] = 0
+
+
+def erase(img, lines, textured=False, avoid=()):
     """Eski matnni o'chiradi. Qaytaradi: (fon rangi, fon bir tekismi)."""
     H, W = img.shape[:2]
     pads = []
@@ -169,14 +210,22 @@ def erase(img, lines):
     if not len(px):
         px = img[mask > 0]
     bg = np.median(px, axis=0).astype(int)
-    flat = is_bg(px, bg).mean() > 0.8
+    flat = not textured and is_bg(px, bg).mean() > 0.8
     if flat:
         img[mask > 0] = bg
     else:
-        x0, y0 = (max(0, min(b[i] for b in pads) - 20) for i in (0, 1))
-        x1, y1 = (max(b[i] for b in pads) + 20 for i in (2, 3))
-        img[y0:y1, x0:x1] = cv2.inpaint(img[y0:y1, x0:x1].copy(), mask[y0:y1, x0:x1], 5,
-                                        cv2.INPAINT_TELEA)
+        # naqshli fonda faqat harflarning o'zi (va oq hoshiyasi) almashtiriladi
+        lh = int(np.median([l[3] - l[1] for l in lines]))
+        lum = img.mean(axis=2)
+        ink = (lum < 110 if bg.mean() > 90 else lum > 150).astype(np.uint8)
+        _, lab, st, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
+        inside = np.bincount(lab[mask > 0], minlength=len(st))
+        letter = ((st[:, 3] > 0.2 * lh) | (st[:, 2:4].min(axis=1) >= 10)) & (st[:, 3] < 2.5 * lh) & (inside > 0.65 * st[:, 4])
+        letter[0] = False
+        k = max(9, int(0.28 * lh)) | 1
+        if letter.any():
+            mask = cv2.dilate(letter[lab].astype(np.uint8), np.ones((k, k), np.uint8)) * 255
+        patch_texture(img, mask, avoid)
     return bg, flat
 
 
@@ -234,10 +283,10 @@ def merge(args):
         for b in todo:
             ls = b["qatorlar"]
             box = bounds(ls)
-            bg, flat = erase(img, ls)
+            bg, flat = erase(img, ls, b.get("naqsh", False), [q for o in blocks for q in o["qatorlar"]] + b.get("chetla", []))
             jobs.append((b, box, bg, flat))
         for b, _, bg, flat in jobs:
-            if flat:
+            if flat and b.get("tozala", True):
                 others = [q for o in blocks if o is not b for q in o["qatorlar"]]
                 erase_leftovers(img, b["qatorlar"], bg, others)
         # har matn uchun bulut shakli topiladi, shrift shu shaklga moslanadi
@@ -245,7 +294,7 @@ def merge(args):
         spots = []
         for b, box, bg, flat in jobs:
             line_h = int(np.median([r[3] - r[1] for r in b["qatorlar"]]))
-            if flat:
+            if flat and not b.get("quti"):
                 others = [o for o in every if o != box]
                 mask, ox, oy = bubble_mask(img, bg, box, line_h, others)
             else:
@@ -259,6 +308,10 @@ def merge(args):
             for (b, box, bg, flat), (mask, ox, oy, biggest) in zip(jobs, spots):
                 # avtomatik o'girish xato bo'lsa, matnlar.json da alohida yozish mumkin
                 text = (b.get(alifbo) or convert(b["uz"])).upper()
+                if "chap" in b:               # ro'yxat qatori: chapdan, belgilangan o'lchamda
+                    draw_line(im, text, box[0] + width(text, b["chap"]) / 2, (box[1] + box[3]) / 2,
+                              b["chap"], "black" if bg.mean() > 127 else "white")
+                    continue
                 center = ((box[0] + box[2]) / 2 - ox, (box[1] + box[3]) / 2 - oy)
                 size, lines, cx, top, ok = layout(text, mask, center, max(biggest, MIN_FONT))
                 sizes.append(size)

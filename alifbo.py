@@ -30,7 +30,7 @@ def yangi_lotin(text):
 
 
 # qoidaga bo'ysunmaydigan so'zlar (ц, ь va h.k.); kerak bo'lsa ro'yxatni to'ldiring
-MAXSUS = {"tsukasa": "цукаса", "sivilizatsiya": "цивилизация", "reaksiya": "реакция",
+MAXSUS = {"tsukasa": "цукаса", "taiju": "тайжу", "sivilizatsiya": "цивилизация", "reaksiya": "реакция",
           "retsept": "рецепт", "ingredient": "ингредиент", "oktabr": "октябр", "sentabr": "сентябр",
           "noyabr": "ноябр", "dekabr": "декабр", "yanvar": "январ", "aprel": "апрел", "iyul": "июл",
           "iyun": "июн", "sirk": "цирк", "operatsiya": "операция", "konsert": "концерт"}
@@ -49,7 +49,8 @@ def kirill(text):
     # so'z boshida va unlidan keyin e -> э
     text = re.sub(r"(?<![^\W\d_])(?<!’)e|(?<=[aeiou])e|(?<=o‘)e",
                   lambda m: "Э" if m[0] == "E" else "э", text, flags=re.I)
-    text = _swap(text, KIRILL).replace("\0", "")
+    # "Z=8" dagi Z harf emas, belgi
+    text = "".join(p if p == "Z=" else _swap(p, KIRILL) for p in re.split(r"(\bZ=)", text)).replace("\0", "")
     return re.sub(r"(?<=\w)’(?=\w)", lambda m: "Ъ" if text.isupper() else "ъ", text)
 
 

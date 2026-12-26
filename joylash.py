@@ -31,7 +31,7 @@ def bubble_mask(img, bg, box, line_h, other_boxes):
     ids = lab[own][lab[own] > 0]
     mask = (lab == np.bincount(ids).argmax()) if len(ids) else np.zeros(lab.shape, bool)
     # chetidan masofa
-    pad = max(3, int(0.18 * line_h))
+    pad = max(4, int(0.35 * line_h))
     mask = cv2.erode(mask.astype(np.uint8), np.ones((2 * pad + 1,) * 2, np.uint8),
                      borderType=cv2.BORDER_CONSTANT, borderValue=0) > 0
     mask[own] = True
@@ -60,6 +60,8 @@ def width(text, size):
 
 def syllables(word):
     """O'zbekcha bo'g'inlash: undosh+unli oldidan bo'linadi."""
+    if re.search(r"[^\W\d]-\w", word):          # "bitmas-tuganmas" yana bo'linmaydi
+        return []
     units = re.findall(r"[oOgG]‘|[sS][hH]|[cC][hH]|.’?", word)
     vowel = [u[0] in VOWELS for u in units]
     cuts = []
@@ -111,7 +113,7 @@ def layout(text, mask, center, biggest):
         right = np.where(mask[:, cx:].all(1), W - cx, (~mask[:, cx:]).argmax(1))
         half[cx] = np.minimum(left, right)
 
-    def best(size, hyphen):
+    def best(size, hyphen, centered=1):
         found = []
         for cx in cxs:
             for cy in cys:
@@ -128,7 +130,7 @@ def layout(text, mask, center, biggest):
                         used = [width(l, size) for l in lines]
                         ragged = np.std(used) / max(used)
                         off = abs(cy - center[1]) / H + abs(cx - center[0]) / W
-                        cost = ragged + off + 0.3 * sum(l.endswith("-") for l in lines)
+                        cost = ragged + centered * off + 0.3 * sum(l.endswith("-") for l in lines)
                         found.append((cost, lines, cx, top))
         return min(found, key=lambda f: f[0]) if found else None
 
@@ -137,6 +139,12 @@ def layout(text, mask, center, biggest):
         for size in range(biggest, MIN_FONT - 1, -1):
             hit = best(size, hyphen)
             if hit:
+                # sal kichikroq shrift markazga yaxshiroq tushsa, o'shanisi olinadi
+                small = max(MIN_FONT, round(size * 0.93))
+                alt = best(small, hyphen, 4)
+                hit = best(size, hyphen, 4)
+                if alt and alt[0] + 0.15 < hit[0]:
+                    size, hit = small, alt
                 result[hyphen] = (size, *hit[1:], True)
                 break
     # so'z faqat shrift sezilarli kattalashsa bo'linadi
