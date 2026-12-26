@@ -195,7 +195,23 @@ def patch_texture(img, mask, avoid):
             todo[a:b, c:d] = 0
 
 
-def erase(img, lines, textured=False, avoid=()):
+def tile(img, lines, src):
+    """Qatorlar o'rnini `src` (toza joy) dagi takrorlanuvchi naqsh bilan to'ldiradi."""
+    x0, y0, x1, y1 = src
+    s = img[y0:y1, x0:x1].astype(np.float32)
+
+    def period(a):                           # naqsh necha nuqtada takrorlanadi
+        best = range(4, max(5, a.shape[0] * 2 // 3))
+        return min(best, key=lambda p: np.abs(a[p:] - a[:-p]).mean() + 0.02 * p)
+
+    py, px = period(s), period(s.transpose(1, 0, 2))
+    clean = img[y0:y1, x0:x1].copy()
+    for a, b, c, d in lines:
+        yy, xx = np.mgrid[b:d, a:c]
+        img[b:d, a:c] = clean[(yy - y0) % py, (xx - x0) % px]
+
+
+def erase(img, lines, textured=False, avoid=(), whole=False):
     """Eski matnni o'chiradi. Qaytaradi: (fon rangi, fon bir tekismi)."""
     H, W = img.shape[:2]
     pads = []
@@ -210,7 +226,7 @@ def erase(img, lines, textured=False, avoid=()):
     if not len(px):
         px = img[mask > 0]
     bg = np.median(px, axis=0).astype(int)
-    flat = not textured and is_bg(px, bg).mean() > 0.8
+    flat = not textured and not whole and is_bg(px, bg).mean() > 0.8
     if flat:
         img[mask > 0] = bg
     else:
@@ -223,7 +239,7 @@ def erase(img, lines, textured=False, avoid=()):
         letter = ((st[:, 3] > 0.2 * lh) | (st[:, 2:4].min(axis=1) >= 10)) & (st[:, 3] < 2.5 * lh) & (inside > 0.65 * st[:, 4])
         letter[0] = False
         k = max(9, int(0.28 * lh)) | 1
-        if letter.any():
+        if letter.any() and not whole:       # whole: ko'rsatilgan joy to'liq almashtiriladi
             mask = cv2.dilate(letter[lab].astype(np.uint8), np.ones((k, k), np.uint8)) * 255
         patch_texture(img, mask, avoid)
     return bg, flat
@@ -282,8 +298,12 @@ def merge(args):
         jobs = []
         for b in todo:
             ls = b["qatorlar"]
-            box = bounds(ls)
-            bg, flat = erase(img, ls, b.get("naqsh", False), [q for o in blocks for q in o["qatorlar"]] + b.get("chetla", []))
+            box = b.get("joy") or bounds(ls)
+            if "nusxa" in b:                  # toza joydan naqsh olinadi
+                tile(img, ls, b["nusxa"])
+                jobs.append((b, box, np.median(img[box[1]:box[3], box[0]:box[2]].reshape(-1, 3), axis=0).astype(int), False))
+                continue
+            bg, flat = erase(img, ls, b.get("naqsh", False), [q for o in blocks for q in o["qatorlar"]] + b.get("chetla", []), b.get("butun", False))
             jobs.append((b, box, bg, flat))
         for b, _, bg, flat in jobs:
             if flat and b.get("tozala", True):

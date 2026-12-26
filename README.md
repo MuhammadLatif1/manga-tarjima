@@ -20,3 +20,11 @@ Tarjima qiluvchi faqat `matnlar.json` ni o'qiydi, rasmlarni ochish shart emas.
 Shrift bulut shakliga moslab eng katta o'lchamda tanlanadi. Chegarasi: `--shrift 1.35`.
 
 Shrift: Balsamiq Sans (OFL, `fonts/OFL.txt`).
+
+## Qo'shimcha belgilar (matnlar.json)
+
+Murakkab joylar uchun matn blokiga qo'shiladi:
+
+- `"butun": true` – ko'rsatilgan joy harf ajratmasdan to'liq tozalanadi
+- `"nusxa": [x0, y0, x1, y1]` – fon naqshi shu toza joydan olinadi
+- `"joy": [x0, y0, x1, y1]` – tarjima shu to'rtburchakka yoziladi
