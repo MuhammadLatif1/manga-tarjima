@@ -28,3 +28,5 @@ Murakkab joylar uchun matn blokiga qo'shiladi:
 - `"butun": true` – ko'rsatilgan joy harf ajratmasdan to'liq tozalanadi
 - `"nusxa": [x0, y0, x1, y1]` – fon naqshi shu toza joydan olinadi
 - `"joy": [x0, y0, x1, y1]` – tarjima shu to'rtburchakka yoziladi
+
+To'liq tomni tarjima qilish tartibi va qoidalari: [CLAUDE.md](CLAUDE.md). Yordamchi dasturlar: `vositalar/`.
