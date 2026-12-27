@@ -96,6 +96,8 @@ Yakunda nima tekshirilgani, nima inglizcha qolgani va qanday kamchilik borligi o
 
 - Qiya matn, bulut ichida: qatorlarga tor bo'laklar + `nusxa` (oq joy) + `joy` + `quti`.
 - Kichik `nusxa` ichida bulut chizig'i bo'lmasin: u butun joyga takrorlanib ketadi.
+- Matn yonidagi rasm (logotip nuqtasi, yurakcha, ter tomchisi, uzuq chiziqli bulut) o'chsa: `tozala=false`, qolib ketgan `...` uchun `<` bilan alohida joy.
+- Osmon yoki nuqtali fon oqarib qolsa: `naqsh`.
 
 ## Repo
 

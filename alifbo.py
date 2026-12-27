@@ -38,7 +38,9 @@ MAXSUS = {"tsukasa": "цукаса", "taiju": "тайжу", "sivilizatsiya": "ц
           "penitsill": "пеницилл", "kompyuter": "компьютер", "sulfat": "сульфат", "sulfanilamid": "сульфаниламид",
           "sulfa": "сульфа", "bisulfat": "бисульфат", "xlorsulfon": "хлорсульфон",
           "sulfid": "сульфид", "sulfon": "сульфон", "kalsiy": "кальций", "kvars": "кварц",
-          "ultra": "ультра", "volt": "вольт", "sirka": "сирка"}
+          "ultra": "ультра", "volt": "вольт", "sirka": "сирка",
+          "asetamidobenzolsulfon": "ацетамидобензолсульфон", "asetanilid": "ацетанилид",
+          "etilasetat": "этилацетат", "karamel": "карамель"}
 
 
 def kirill(text):
