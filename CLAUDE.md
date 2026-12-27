@@ -4,7 +4,13 @@ Foydalanuvchi bilan o'zbekcha, sodda va qisqa gaplashiladi.
 
 ## Foydalanuvchi qo'ygan qoidalar
 
-1. **To'liq betni ko'rma.** Yozuvni lokal OCR (RapidOCR) ajratadi, tarjimon matnni o'qiydi, kod rasmga qaytarib qo'yadi. Faqat bulut va yozuv joylaridan kesilgan mayda bo'laklarni ko'rish mumkin.
+1. **To'liq betni ko'rma, mayda bo'laklarni ko'r.** Foydalanuvchi tanlagan usul:
+   1. OCR (RapidOCR) bulut va yozuvli joylarni topadi;
+   2. kod o'sha joylarni mayda bo'laklarga kesadi;
+   3. tarjimon faqat shu bo'laklarni o'zi ko'radi va tarjima qiladi (OCR xatosini ham shu yerda tuzatadi);
+   4. kod tarjimani koordinata bo'yicha rasmdagi joyiga qo'yadi.
+
+   Taqiq faqat **to'liq betga** tegishli: uni ochish mumkin emas, kesilgan bo'laklarni ko'rish mumkin.
 2. **Har doim uch alifbo:** `lotin` (oʻ, gʻ, sh, ch), `yangi_lotin` (ö, ğ, ş, ç), `kirill`. Tarjima faqat amaldagi lotinda yoziladi, qolganiga `alifbo.py` o'giradi.
 3. **Fayl nomi** yuborilgandagidek, oxirida alifbo nomi: `..._lotin.jpg`.
 4. **Har bobga bitta zip**, ichida uchta alohida papka: `lotin/`, `yangi_lotin/`, `kirill/`. Qo'shimcha bob (`c018x1`) asosiy bob zip'iga qo'shiladi.
