@@ -90,5 +90,5 @@ Yakunda nima tekshirilgani, nima inglizcha qolgani va qanday kamchilik borligi o
 
 ## Repo
 
-Repo ochiq: faqat kod, shrift va shu qoidalar qo'yiladi. Rasmlar, tarjima matnlari va zip'lar `ishlar/` da qoladi, git'ga qo'shilmaydi. Muhit vaqtinchalik, shuning uchun natijalar foydalanuvchiga yuboriladi.
-Ishlar ro'yxati, ismlar va doimiy iboralar lug'ati: `ishlar/bajarilgan-ishlar.md`. U yo'q bo'lsa, foydalanuvchidan `tarjima-matnlari.zip` ni so'ra (matnlar va lug'at shuning ichida).
+Repo ochiq: kod, shrift, shu qoidalar va (foydalanuvchi so'rovi bilan) `tarjima-matnlari.zip` qo'yiladi. Rasmlar va rasmli zip'lar `ishlar/` da qoladi, git'ga qo'shilmaydi. Muhit vaqtinchalik, shuning uchun natijalar foydalanuvchiga yuboriladi.
+Ishlar ro'yxati, ismlar va doimiy iboralar lug'ati: `ishlar/bajarilgan-ishlar.md`. U yo'q bo'lsa: `unzip tarjima-matnlari.zip -d ishlar` (matnlar va lug'at shuning ichida). Yangi tom tugagach, zip'ni yangilab, git'ga qo'sh.
