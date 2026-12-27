@@ -43,7 +43,8 @@ def bubble_mask(img, bg, box, line_h, other_boxes):
                         np.maximum(0, np.maximum(b[1] - yy, yy - b[3])))
     mine = dist(box)
     for o in other_boxes:
-        if o[0] < wx1 and o[2] > wx0 and o[1] < wy1 and o[3] > wy0:
+        # oynadan sal tashqaridagi qo'shni ham hisobga olinadi: yozuvlar ustma-ust tushmasin
+        if o[0] < wx1 + mx and o[2] > wx0 - mx and o[1] < wy1 + my and o[3] > wy0 - my:
             mask &= mine + 0.15 * line_h < dist(o)
     return mask, wx0, wy0
 

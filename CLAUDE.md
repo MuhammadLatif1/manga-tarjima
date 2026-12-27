@@ -10,7 +10,9 @@ Foydalanuvchi bilan o'zbekcha, sodda va qisqa gaplashiladi.
 4. **Har bobga bitta zip**, ichida uchta alohida papka: `lotin/`, `yangi_lotin/`, `kirill/`. Qo'shimcha bob (`c018x1`) asosiy bob zip'iga qo'shiladi.
 5. **Shrift katta** va bulut shakliga mos bo'lsin.
 6. Tom so'ralsa, oxirigacha tarjima qilinadi, tekshiriladi va boblar bo'yicha yuboriladi.
-7. Asl fayllar faqat foydalanuvchi aytganda o'chiriladi. Tarjimalar qoladi.
+7. Yozuvli joy kod bilan kesib olinadi, tarjima qilinadi. Joylagandan keyin **har bir bo'lak ko'riladi**: matn bulutdan chiqmasin, yonidagi matnga va rasmga tegmasin.
+8. Kirill va yangi lotin **rasmsiz, shaffof qatlam** (png) bo'lib beriladi. Foydalanuvchi lotin rasmni o'zgartirsa, qatlam ustiga yopishtiriladi (`yopishtir.py`).
+9. Asl fayllar faqat foydalanuvchi aytganda o'chiriladi. Tarjimalar qoladi.
 
 ## Tarjima uslubi
 
@@ -35,11 +37,14 @@ export ISH=ishlar/tomN
    `for i in 0 1 2 3; do python3 vositalar/ocr.py $i & done; wait`
 3. `python3 vositalar/royxat.py c017`: matnlarni raqami bilan chiqaradi. OCR xatosi shubhali bo'lsa, `kes.py ... asl` bilan bo'lakni ko'r.
 4. Tarjimani `$ISH/tarjima/c17.txt` ga yoz (format pastda).
-5. `bash vositalar/yigish.sh c017` (yoki alohida betlar: `p034 p035`). `DIQQAT` chiqsa, matn sig'magan: qisqartir yoki `joy` ber.
+5. `bash vositalar/yigish.sh c017` (yoki alohida betlar: `p034 p035`). `DIQQAT`: matn sig'magan. `CHIQDI`: harf bulut chizig'iga tekkan yoki tashqariga chiqqan. `USTMA-UST`: ikki matn ustma-ust. Uchalasida ham qisqartir yoki `joy` ber.
 6. Tekshir (pastdagi ro'yxat), tuzatishlarni `tarjima/z_fix.txt` ga yoz. U oxirida o'qilib, oldingisini bosib ketadi. O'zgargan betlarni qayta yig'.
-7. `python3 vositalar/zipla.py 17`, papkalardagi rasm sonini asl son bilan solishtir va yubor.
+7. `python3 vositalar/zipla.py 17 qatlam` (`qatlam`siz uchala papkada to'liq rasm bo'ladi), papkalardagi rasm sonini asl son bilan solishtir va yubor.
 
 Uzoq buyruqlarni bo'laklab, 4 ta parallel jarayonda ishlat.
+
+O'zgartirilgan lotin rasmga qatlam qo'yish (juftlik bob va bet raqamidan topiladi, o'lcham boshqa bo'lsa moslanadi, lekin rasm kesilmagan bo'lishi kerak):
+`python3 vositalar/yopishtir.py <lotin papka> <qatlam papka> <natija papka>`
 
 ### `tarjima/*.txt` formati
 
@@ -76,6 +81,7 @@ Matndan keyin `|belgi` yoki `|belgi=qiymat` (JSON):
 - [ ] `tekshir.py $S yangi_lotin c017`: ö ğ ş ç to'g'riligi.
 - [ ] `qolgan.py $S`: tarjima qilinmagan yozuvlar. Butun bet tushib qolgan bo'lishi mumkin.
 - [ ] `izla.py 0..3` (4 jarayon): birinchi OCR ko'rmagan matnlar.
+- [ ] `chiziq.py`: yozuv bilan birga rasm chizig'i (ko'z, bulut cheti) ham o'chib ketmadimi. Ro'yxatda harflar ham bo'ladi, shubhalisi `juft.py $S/a.png p034:x0,y0,x1,y1` bilan asl va natija yonma-yon ko'riladi.
 - [ ] `kes.py $S/a.png lotin p034:x0,y0,x1,y1`: tuzatilgan joylar.
 - [ ] Zip'dagi uch papkada rasm soni teng va to'liq.
 
@@ -87,6 +93,9 @@ Yakunda nima tekshirilgani, nima inglizcha qolgani va qanday kamchilik borligi o
 - To'rtburchak bulut chizig'iga tegsa, chiziq o'chib ketadi: uni toraytir.
 - Qiya qo'lyozma: qatorlarga mos tor bo'laklar + `nusxa` (bulut ichidagi oq joy).
 - Rangli yoki naqshli fondagi katta chizma harflarni o'chirish rasmni buzadi: asli qoldiriladi.
+
+- Qiya matn, bulut ichida: qatorlarga tor bo'laklar + `nusxa` (oq joy) + `joy` + `quti`.
+- Kichik `nusxa` ichida bulut chizig'i bo'lmasin: u butun joyga takrorlanib ketadi.
 
 ## Repo
 

@@ -17,6 +17,10 @@ pip install -r requirements.txt
 
 Tarjima qiluvchi faqat `matnlar.json` ni o'qiydi, rasmlarni ochish shart emas.
 
+`--qatlam` qo'shilsa, kirill va yangi lotin uchun faqat matnli joylardan shaffof qatlam ham chiqadi
+(`natija/qatlam_kirill`, `natija/qatlam_yangi_lotin`). Uni o'zgartirilgan lotin rasm ustiga qo'yish:
+`python3 vositalar/yopishtir.py <lotin papka> <qatlam papka> <natija papka>`
+
 Shrift bulut shakliga moslab eng katta o'lchamda tanlanadi. Chegarasi: `--shrift 1.35`.
 
 Shrift: Balsamiq Sans (OFL, `fonts/OFL.txt`).

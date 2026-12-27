@@ -211,6 +211,25 @@ def tile(img, lines, src):
         img[b:d, a:c] = clean[(yy - y0) % py, (xx - x0) % px]
 
 
+def art_near(img, lines, pads, mask, bg):
+    """Tozalash hoshiyasiga tushgan bulut chizig'i va rasm qismlari: ular o'chirilmaydi."""
+    H, W = img.shape[:2]
+    m = int(1.5 * np.median([l[3] - l[1] for l in lines]))
+    x0, y0 = max(0, min(p[0] for p in pads) - m), max(0, min(p[1] for p in pads) - m)
+    x1, y1 = min(W, max(p[2] for p in pads) + m), min(H, max(p[3] for p in pads) + m)
+    n, lab, st, _ = cv2.connectedComponentsWithStats((~is_bg(img[y0:y1, x0:x1], bg)).astype(np.uint8), connectivity=8)
+    part = mask[y0:y1, x0:x1] > 0
+    inside = np.bincount(lab[part], minlength=n)
+    at_edge = (st[:, 0] == 0) | (st[:, 1] == 0) | (st[:, 0] + st[:, 2] == x1 - x0) | (st[:, 1] + st[:, 3] == y1 - y0)
+    art = at_edge & (inside < 0.65 * st[:, 4])
+    art[0] = False
+    keep = np.zeros((H, W), bool)
+    keep[y0:y1, x0:x1] = (cv2.dilate(art[lab].astype(np.uint8), np.ones((5, 5), np.uint8)) > 0) & part
+    for a, b, c, d in lines:                 # yozuvning o'zi ustida hech narsa qolmaydi
+        keep[int(b):int(d), int(a):int(c)] = False
+    return keep
+
+
 def erase(img, lines, textured=False, avoid=(), whole=False):
     """Eski matnni o'chiradi. Qaytaradi: (fon rangi, fon bir tekismi)."""
     H, W = img.shape[:2]
@@ -228,7 +247,10 @@ def erase(img, lines, textured=False, avoid=(), whole=False):
     bg = np.median(px, axis=0).astype(int)
     flat = not textured and not whole and is_bg(px, bg).mean() > 0.8
     if flat:
+        keep = art_near(img, lines, pads, mask, bg) if bg.mean() > 127 else mask < 0
+        saved = img[keep]
         img[mask > 0] = bg
+        img[keep] = saved
     else:
         # naqshli fonda faqat harflarning o'zi (va oq hoshiyasi) almashtiriladi
         lh = int(np.median([l[3] - l[1] for l in lines]))
@@ -237,6 +259,8 @@ def erase(img, lines, textured=False, avoid=(), whole=False):
         _, lab, st, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
         inside = np.bincount(lab[mask > 0], minlength=len(st))
         letter = ((st[:, 3] > 0.2 * lh) | (st[:, 2:4].min(axis=1) >= 10)) & (st[:, 3] < 2.5 * lh) & (inside > 0.65 * st[:, 4])
+        # "Z=27" dagi "=" kabi yassi belgilar
+        letter |= (st[:, 2] > 0.3 * lh) & (st[:, 2] < lh) & (st[:, 3] > 0.08 * lh) & (inside == st[:, 4])
         letter[0] = False
         k = max(9, int(0.28 * lh)) | 1
         if letter.any() and not whole:       # whole: ko'rsatilgan joy to'liq almashtiriladi
@@ -267,6 +291,10 @@ def erase_leftovers(img, lines, bg, others):
             continue                         # pufak chizig'i yoki rasm qismi
         if any(overlap((x + x0, y + y0, x + w + x0, y + h + y0), o) > 0 for o in others):
             continue
+        side = max(min(l[0] for l in lines) - x0 - x - w, x + x0 - max(l[2] for l in lines))
+        dot = h < 0.2 * lh and w < 0.25 * lh
+        if h < 0.5 * lh and w < 0.5 * lh and side > (0.9 if dot else 0.35) * lh:
+            continue                         # yon tomondagi mayda shakl yozuv emas (ko'z, ter tomchisi)
         a, b, c, d = max(0, y - 3), y + h + 3, max(0, x - 3), x + w + 3
         blob = (lab[a:b, c:d] == i).astype(np.uint8)
         fat = cv2.dilate(blob, np.ones((5, 5), np.uint8)) > 0
@@ -278,6 +306,18 @@ def erase_leftovers(img, lines, bg, others):
 def bounds(rows):
     return (min(r[0] for r in rows), min(r[1] for r in rows),
             max(r[2] for r in rows), max(r[3] for r in rows))
+
+
+def layer(render, lotin, clean, jobs):
+    """Lotin rasm ustiga qo'yiladigan shaffof qatlam: faqat matnli joylar bo'yalgan bo'ladi."""
+    diff = (np.abs(render.astype(int) - lotin).max(axis=2) > 0).astype(np.uint8)
+    cover = cv2.dilate(diff, np.ones((7, 7), np.uint8)) > 0
+    for b, _, bg, flat in jobs:
+        if flat:                              # bulut ichida lotin yozuvining hammasi yopiladi
+            for x0, y0, x1, y1 in b["qatorlar"]:
+                part = clean[y0:y1, x0:x1]
+                cover[y0:y1, x0:x1] |= is_bg(part, bg)
+    return np.dstack([render * cover[..., None], cover.astype(np.uint8) * 255])
 
 
 def merge(args):
@@ -323,10 +363,14 @@ def merge(args):
             if not mask.any():
                 mask[:] = True
             spots.append((mask, ox, oy, round(line_h * args.shrift)))
+        renders = {}
         for alifbo, convert in ALIFBOLAR.items():
             im = Image.fromarray(img)
-            sizes = []
+            sizes, drawn = [], []
             for (b, box, bg, flat), (mask, ox, oy, biggest) in zip(jobs, spots):
+                area = (max(0, ox - 60), max(0, oy - 60), min(im.width, ox + mask.shape[1] + 60),
+                        min(im.height, oy + mask.shape[0] + 60))
+                before = np.array(im.crop(area)).astype(int) if flat else None
                 # avtomatik o'girish xato bo'lsa, matnlar.json da alohida yozish mumkin
                 text = (b.get(alifbo) or convert(b["uz"])).upper()
                 if "chap" in b:               # ro'yxat qatori: chapdan, belgilangan o'lchamda
@@ -340,11 +384,27 @@ def merge(args):
                     print(f"  DIQQAT {name} ({alifbo}): sig'madi, qisqartiring: {text!r}")
                 ink, edge = ("black", "white") if bg.mean() > 127 else ("white", "black")
                 for k, l in enumerate(lines):
+                    half, mid = width(l, size) / 2, oy + top + (k + 0.5) * size
+                    spot = (cx + ox - half, mid - 0.36 * size, cx + ox + half, mid + 0.36 * size)
+                    for other, seen in drawn:
+                        if other is not b and overlap(spot, seen) > 0:
+                            print(f"  USTMA-UST {name} ({alifbo}): {l!r}")
+                    drawn.append((b, spot))
                     draw_line(im, l, cx + ox, oy + top + (k + 0.5) * size, size, ink, None if flat else edge)
+                if flat:                      # yozuv bulut chizig'iga yoki tashqariga chiqdimi
+                    clean = img[area[1]:area[3], area[0]:area[2]]
+                    out = (np.abs(np.array(im.crop(area)) - before).max(axis=2) > 90) & ~is_bg(clean, bg)
+                    if out.sum() > 12:
+                        print(f"  CHIQDI {name} ({alifbo}): {int(out.sum())} nuqta: {text!r}")
             if args.batafsil:
                 print(f"  {name} {alifbo}: shriftlar {sizes}")
             opts = {} if name.lower().endswith(".png") else {"quality": 95}
             im.save(dst / alifbo / name, **opts)
+            renders[alifbo] = np.array(im)
+            if args.qatlam and alifbo != "lotin":
+                out = dst / f"qatlam_{alifbo}"
+                out.mkdir(exist_ok=True)
+                Image.fromarray(layer(renders[alifbo], renders["lotin"], img, jobs)).save(out / f"{Path(name).stem}.png", compress_level=4)
         print(f"{name}: {len(todo)}/{len(blocks)} ta matn joylandi")
 
 
@@ -363,6 +423,8 @@ def main():
             p.add_argument("--natija", default="natija")
             p.add_argument("--shrift", type=float, default=1.35,
                            help="eng katta shrift, asl qator bo'yiga nisbatan (standart 1.35)")
+            p.add_argument("--qatlam", action="store_true",
+                           help="kirill va yangi lotin uchun faqat matnli joylardan shaffof qatlam ham saqlanadi")
             p.add_argument("--batafsil", action="store_true", help="shrift o'lchamlarini ko'rsatish")
     args = ap.parse_args()
     args.fn(args)
