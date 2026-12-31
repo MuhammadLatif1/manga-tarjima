@@ -61,14 +61,17 @@ def width(text, size):
 
 def syllables(word):
     """O'zbekcha bo'g'inlash: undosh+unli oldidan bo'linadi."""
-    if re.search(r"[^\W\d]-\w", word):          # "bitmas-tuganmas" yana bo'linmaydi
+    m = re.match(r"(.*[^\W\d])-\w{1,3}\W*$", word)      # "ishlaydi-ku", "bo'lsa-chi": faqat o'zagi bo'linadi
+    if m:
+        return syllables(m[1])
+    if re.search(r"[^\W\d]-\w", word):          # "bitmas-tuganmas" faqat o'z chizig'idan bo'linadi
         return []
     units = re.findall(r"[oOgG]‘|[sS][hH]|[cC][hH]|.’?", word)
     vowel = [u[0] in VOWELS for u in units]
     cuts = []
     for i in range(2, len(units) - 1):
         ng = units[i] in "gG" and units[i - 1] in "nN"
-        if (units[i][0].isalpha() and not vowel[i] and vowel[i + 1] and not ng
+        if (units[i][0].isalpha() and units[i] not in "ъьЪЬ" and not vowel[i] and vowel[i + 1] and not ng
                 and all(u[0].isalpha() for u in units[i - 2:i]) and any(vowel[:i])):
             cuts.append(len("".join(units[:i])))
     return [c for c in cuts if c >= 3 and len(word.rstrip(".,!?…")) - c >= 3]
@@ -85,6 +88,10 @@ def fill(words, widths, size, hyphen):
                 line = joined
                 words.pop(0)
                 continue
+            m = re.match(r"(\W*\w[\w‘’]{2,}-)(\w[\w‘’]{3,}.*)$", words[0])
+            if m and width((f"{line} " if line else "") + m[1], size) <= w:
+                line, words[0] = (f"{line} " if line else "") + m[1], m[2]
+                break
             if hyphen:
                 for c in reversed(syllables(words[0])):
                     head = (f"{line} " if line else "") + words[0][:c] + "-"

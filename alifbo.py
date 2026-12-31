@@ -40,7 +40,7 @@ MAXSUS = {"sheelit": "шеелит", "volfram": "вольфрам", "alyumin": "
           "sulfid": "сульфид", "sulfon": "сульфон", "kalsiy": "кальций", "kvars": "кварц",
           "ultra": "ультра", "volt": "вольт", "sirka": "сирка",
           "asetamidobenzolsulfon": "ацетамидобензолсульфон", "asetanilid": "ацетанилид",
-          "etilasetat": "этилацетат", "karamel": "карамель"}
+          "etilasetat": "этилацетат", "karamel": "карамель", "sebastyan": "себастьян"}
 
 
 def kirill(text):
