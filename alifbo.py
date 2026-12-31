@@ -30,7 +30,7 @@ def yangi_lotin(text):
 
 
 # qoidaga bo'ysunmaydigan so'zlar (ц, ь va h.k.); kerak bo'lsa ro'yxatni to'ldiring
-MAXSUS = {"tsukasa": "цукаса", "taiju": "тайжу", "sivilizatsiya": "цивилизация", "reaksiya": "реакция",
+MAXSUS = {"sheelit": "шеелит", "volfram": "вольфрам", "alyumin": "алюмин", "tsukasa": "цукаса", "taiju": "тайжу", "sivilizatsiya": "цивилизация", "reaksiya": "реакция",
           "retsept": "рецепт", "ingredient": "ингредиент", "oktabr": "октябр", "sentabr": "сентябр",
           "noyabr": "ноябр", "dekabr": "декабр", "yanvar": "январ", "aprel": "апрел", "iyul": "июл",
           "iyun": "июн", "sirk": "цирк", "operatsiya": "операция", "konsert": "концерт",
