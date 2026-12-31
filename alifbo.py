@@ -40,7 +40,7 @@ MAXSUS = {"sheelit": "шеелит", "volfram": "вольфрам", "alyumin": "
           "sulfid": "сульфид", "sulfon": "сульфон", "kalsiy": "кальций", "kvars": "кварц",
           "ultra": "ультра", "volt": "вольт", "sirka": "сирка",
           "asetamidobenzolsulfon": "ацетамидобензолсульфон", "asetanilid": "ацетанилид",
-          "etilasetat": "этилацетат", "karamel": "карамель", "sebastyan": "себастьян", "nitroglitserin": "нитроглицерин", "glitserin": "глицерин", "uei": "уэй", "mirai": "мирай"}
+          "etilasetat": "этилацетат", "karamel": "карамель", "sebastyan": "себастьян", "nitroglitserin": "нитроглицерин", "glitserin": "глицерин", "uei": "уэй", "mirai": "мирай", "ryusui": "рюсуй", "ekspeditsiya": "экспедиция", "navigatsiya": "навигация", "gallyutsinatsiya": "галлюцинация", "korporatsiya": "корпорация", "politsiya": "полиция", "marganets": "марганец", "tetsuya": "тецуя", "tsuka": "цука", "formaldegid": "формальдегид", "kolleksiya": "коллекция", "selsiy": "цельсий", "batalyon": "батальон", "yanszi": "янцзи", "mo‘jiza": "мўъжиза"}
 
 
 def kirill(text):
